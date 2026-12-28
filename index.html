@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>SinuOS v2.0 — Built by Sree</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      height: 100vh;
+      overflow: hidden;
+      font-family: 'Courier New', Courier, monospace;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(255, 93, 143, 0.22), transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(230, 161, 69, 0.22), transparent 45%),
+        #0e1118;
+      color: #f4f6fb;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    /* Top Bar */
+    .menubar {
+      height: 32px;
+      background: rgba(18, 22, 32, 0.92);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      font-size: 12px;
+      position: relative;
+      z-index: 200;
+    }
+    .menubar strong { color: #ffd166; }
+    .pill {
+      background: #ff5d8f;
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: bold;
+      margin-left: 8px;
+    }
+
+    /* Desktop Surface */
+    .desktop {
+      position: relative;
+      height: calc(100vh - 86px);
+      padding: 16px;
+    }
+    .icons {
+      display: grid;
+      grid-template-columns: repeat(2, 92px);
+      gap: 10px;
+      width: 200px;
+    }
+    .icon-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 4px;
+      color: #f4f6fb;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      text-align: center;
+    }
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 209, 102, 0.45);
+    }
+    .icon-btn span:first-child { font-size: 24px; }
+
+    /* Floating Windows */
+    .win {
+      position: fixed;
+      width: min(560px, calc(100vw - 24px));
+      background: #161b26;
+      border: 1px solid rgba(255, 209, 102, 0.48);
+      border-radius: 10px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .win.open { display: flex; }
+    .win-bar {
+      background: #202737;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: grab;
+      font-size: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .win-bar:active { cursor: grabbing; }
+    .dot {
+      width: 12px; height: 12px; border-radius: 50%; border: none; cursor: pointer;
+      background: #ff5f56;
+    }
+    .win-body { padding: 14px; font-size: 13px; line-height: 1.5; max-height: calc(100vh - 150px); overflow-y: auto; }
+
+    /* Buttons */
+    button.ui-btn {
+      background: #ff5d8f;
+      color: #fff;
+      border: 2px solid #fff;
+      padding: 7px 14px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: bold;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button.ui-btn.alt { background: #3c355c; border-color: #6b6294; }
+    button.ui-btn.ok { background: #06d6a0; color: #0b132b; border-color: #fff; }
+
+    /* Terminal */
+    .term-out {
+      height: 190px;
+      overflow-y: auto;
+      background: #090c12;
+      border-radius: 6px;
+      padding: 10px;
+      margin-bottom: 10px;
+      color: #9ef01a;
+      white-space: pre-wrap;
+      user-select: text;
+    }
+    .term-row { display: flex; gap: 8px; align-items: center; }
+    .term-row input {
+      flex: 1;
+      background: #090c12;
+      border: 1px solid rgba(158, 240, 26, 0.4);
+      border-radius: 6px;
+      padding: 7px 10px;
+      color: #fff;
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+    }
+
+    /* Runner Game */
+    .game-hud { display: flex; justify-content: space-between; margin-bottom: 8px; color: #ffd166; font-weight: bold; font-size: 12px; }
+    canvas#runnerCanvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      border: 2px solid #ffd166;
+      border-radius: 6px;
+      background: #87ceeb;
+    }
+    .runner-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 11px; color: #cbd5e1; }
+
+    /* Quiz */
+    .quiz-q { font-size: 15px; color: #ffd166; margin-bottom: 12px; }
+    .quiz-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    @media (max-width: 480px) { .quiz-opts { grid-template-columns: 1fr; } }
+    .quiz-fb { margin-top: 10px; min-height: 18px; font-size: 12px; }
+
+    /* Memory Match */
+    .mem-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 340px; margin: 10px auto 0; }
+    .tile {
+      aspect-ratio: 1;
+      background: #2b2545;
+      border: 2px solid #ffd166;
+      border-radius: 6px;
+      font-size: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .tile.flipped, .tile.matched { background: #0f131d; border-color: #06d6a0; }
+    .tile.matched { opacity: 0.72; cursor: default; }
+
+    /* Note Card */
+    .note-paper {
+      background: #fff8e7;
+      color: #241c16;
+      padding: 16px;
+      border-radius: 6px;
+      user-select: text;
+    }
+
+    /* Dock */
+    .dock {
+      position: fixed;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 6px;
+      padding: 7px 10px;
+      background: rgba(20, 25, 38, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      z-index: 200;
+      max-width: calc(100vw - 16px);
+      overflow-x: auto;
+    }
+    .dock button {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 6px 9px;
+      color: #fff;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .dock button:hover { border-color: #ffd166; }
+  </style>
+</head>
+<body>
+  <div class="menubar">
+    <div><strong>SinuOS v2.0</strong> · from Sree <span class="pill" id="gamesPill">0/3 Cleared</span></div>
+    <div id="clock">--:--:--</div>
+  </div>
+
+  <main class="desktop">
+    <div class="icons">
+      <button type="button" class="icon-btn" data-win="winTerm"><span>💻</span><span>Terminal</span></button>
+      <button type="button" class="icon-btn" data-win="winRunner"><span>🏃‍♂️</span><span>Runner.exe</span></button>
+      <button type="button" class="icon-btn" data-win="winQuiz"><span>💭</span><span>Quiz.exe</span></button>
+      <button type="button" class="icon-btn" data-win="winMemory"><span>🃏</span><span>Match.exe</span></button>
+      <button type="button" class="icon-btn" data-win="winNote"><span>💌</span><span>letter.txt</span></button>
+      <button type="button" class="icon-btn" data-win="winSpecs"><span>⚙️</span><span>about.cfg</span></button>
+    </div>
+
+    <!-- Terminal Window -->
+    <section class="win open" id="winTerm" style="top: 58px; left: 230px; z-index: 10;">
+      <div class="win-bar">
+        <span>sinu@birthday:~</span>
+        <button type="button" class="dot" data-close="winTerm" aria-label="Close"></button>
+      </div>
+      <div class="win-body">
+        <div class="term-out" id="termOut">Welcome to SinuOS v2.0 (crafted by Sree)
+Type `help` to see commands or open the 3 games on your desktop.
+</div>
+        <form class="term-row" id="termForm">
+          <span style="color:#ffd166;">$</span>
+          <input id="termInput" type="text" autocomplete="off" placeholder="help, status, runner, quiz, match, cake, clear" />
+        </form>
+      </div>
+    </section>
+
+    <!-- Game 1: Memory Runner -->
+    <section class="win" id="winRunner" style="top: 76px; left: 160px; z-index: 11;">
+      <div class="win-bar">
+        <span>Runner.exe — Memory Runner</span>
+        <button type="button" class="dot" data-close="winRunner" aria-label="Close"></button>
+      </div>
+      <div class="win-body">
+        <div class="game-hud">
+          <span id="rScoreTxt">SCORE: 0 / 100</span>
+          <span id="rLivesTxt">♥♥♥</span>
+        </div>
+        <canvas id="runnerCanvas" width="520" height="210"></canvas>
+        <div class="runner-controls">
+          <span>Space / Up / Tap canvas to jump</span>
+          <button type="button" class="ui-btn" id="rStartBtn">START RUN</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game 2: Quiz -->
+    <section class="win" id="winQuiz" style="top: 96px; left: 200px; z-index: 12;">
+      <div class="win-bar">
+        <span>Quiz.exe — Sinu &amp; Sree</span>
+        <button type="button" class="dot" data-close="winQuiz" aria-label="Close"></button>
+      </div>
+      <div class="win-body">
+        <div class="game-hud"><span id="qHud">QUESTION 1 / 4</span></div>
+        <div id="quizBox"></div>
+      </div>
+    </section>
+
+    <!-- Game 3: Memory Match -->
+    <section class="win" id="winMemory" style="top: 108px; left: 240px; z-index: 13;">
+      <div class="win-bar">
+        <span>Match.exe — Love Match</span>
+        <button type="button" class="dot" data-close="winMemory" aria-label="Close"></button>
+      </div>
+      <div class="win-body">
+        <div class="game-hud">
+          <span id="mHud">PAIRS: 0 / 6 | MOVES: 0</span>
+          <button type="button" class="ui-btn alt" id="mRestartBtn">RESTART</button>
+        </div>
+        <div class="mem-grid" id="memGrid"></div>
+      </div>
+    </section>
+
+    <!-- Letter Window -->
+    <section class="win" id="winNote" style="top: 120px; left: 190px; z-index: 9;">
+      <div class="win-bar">
+        <span>letter.txt</span>
+        <button type="button" class="dot" data-close="winNote" aria-label="Close"></button>
+      </div>
+      <div class="win-body">
+        <div class="note-paper" id="letterContent"></div>
+      </div>
+    </section>
+
+    <!-- Specs Window -->
+    <section class="win" id="winSpecs" style="top: 148px; left: 210px; z-index: 8;">
+      <div class="win-bar">
+        <span>about.cfg</span>
+        <button type="button" class="dot" data-close="winSpecs" aria-label="Close"></button>
+      </div>
+      <div class="win-body">
+        <p><strong>User:</strong> Sinu (Birthday Build)</p>
+        <p><strong>Maintainer:</strong> Sree</p>
+        <p><strong>Status:</strong> 100% spoiled, zero downtime</p>
+        <p style="margin-top:8px;"><strong>Games:</strong> Runner.exe, Quiz.exe, Match.exe</p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="dock">
+    <button type="button" data-win="winTerm">Terminal</button>
+    <button type="button" data-win="winRunner">Runner</button>
+    <button type="button" data-win="winQuiz">Quiz</button>
+    <button type="button" data-win="winMemory">Match</button>
+    <button type="button" data-win="winNote">letter.txt</button>
+  </nav>
+
+  <script>
+    const CONFIG = {
+      boyfriend: "Sinu",
+      girlfriend: "Sree",
+      quiz: [
+        { q: "Who is officially the cutest player on SinuOS?", opts: ["Sree", "Definitely Sinu", "Both of us", "The birthday cake"], a: 1, note: "Birthday boy gets the crown today!" },
+        { q: "Best way for Sinu & Sree to spend a weekend?", opts: ["Doing taxes", "Good food & chilling", "Sitting in traffic", "6 AM alarms"], a: 1, note: "Easy win! Food + us." },
+        { q: "How many birthday wishes does Sinu get today?", opts: ["Just 1", "10", "Unlimited", "0 (denied)"], a: 2, note: "Unlimited wishes unlocked." },
+        { q: "Who loves Sinu the most?", opts: ["Sree ❤️", "His alarm clock", "Monday mornings", "His phone charger"], a: 0, note: "Quiz cleared!" }
+      ]
+    };
+
+    // Progress
+    let progress = {};
+    try { progress = JSON.parse(localStorage.getItem("sinuOSProgress") || "{}"); } catch (_) {}
+    function saveProgress() {
+      try { localStorage.setItem("sinuOSProgress", JSON.stringify(progress)); } catch (_) {}
+      updateProgressUI();
+    }
+    function updateProgressUI() {
+      const done = ["runner", "quiz", "memory"].filter(k => progress[k]).length;
+      document.getElementById("gamesPill").textContent = `${done}/3 Cleared`;
+      const letterEl = document.getElementById("letterContent");
+      if (done === 3) {
+        letterEl.innerHTML = `<h3 style="margin-bottom:8px;">Happy Birthday, ${CONFIG.boyfriend}! 🎉❤️</h3>
+          <p>You cleared all 3 games inside SinuOS! Thank you for being my favorite person and my best teammate. Wishing you huge wins, good food, zero stressful Mondays, and way more adventures with me.</p>
+          <p style="margin-top:10px; font-weight:bold; color:#d95d5d;">— ${CONFIG.girlfriend}</p>`;
+      } else {
+        letterEl.innerHTML = `<h3 style="margin-bottom:8px;">letter.txt (Locked Preview)</h3>
+          <p>Happy Birthday, ${CONFIG.boyfriend}! Clear all 3 mini-games on the desktop (${done}/3 done) to unlock Sree's full birthday note.</p>`;
+      }
+    }
+
+    // Clock
+    const clockEl = document.getElementById("clock");
+    const tick = () => { clockEl.textContent = new Date().toLocaleTimeString(); };
+    tick(); setInterval(tick, 1000);
+
+    // Window Management
+    let zTop = 30;
+    function openWin(id) {
+      const win = document.getElementById(id);
+      if (!win) return;
+      win.classList.add("open");
+      win.style.zIndex = ++zTop;
+      if (id === "winQuiz") initQuiz();
+      if (id === "winMemory") initMemory();
+    }
+    document.querySelectorAll("[data-win]").forEach(btn => {
+      btn.addEventListener("click", () => openWin(btn.dataset.win));
+    });
+    document.querySelectorAll("[data-close]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.close;
+        document.getElementById(id).classList.remove("open");
+        if (id === "winRunner") runnerActive = false;
+      });
+    });
+
+    // Draggable Windows
+    document.querySelectorAll(".win").forEach(win => {
+      const bar = win.querySelector(".win-bar");
+      win.addEventListener("pointerdown", () => { win.style.zIndex = ++zTop; });
+      let dragging = false, dx = 0, dy = 0;
+      bar.addEventListener("pointerdown", e => {
+        if (e.target.closest("[data-close]")) return;
+        dragging = true;
+        const r = win.getBoundingClientRect();
+        dx = e.clientX - r.left;
+        dy = e.clientY - r.top;
+        bar.setPointerCapture(e.pointerId);
+      });
+      bar.addEventListener("pointermove", e => {
+        if (!dragging) return;
+        win.style.left = Math.max(4, e.clientX - dx) + "px";
+        win.style.top = Math.max(36, e.clientY - dy) + "px";
+      });
+      bar.addEventListener("pointerup", () => { dragging = false; });
+    });
+
+    // ==========================
+    // GAME 1: MEMORY RUNNER
+    // ==========================
+    const rCanvas = document.getElementById("runnerCanvas");
+    const rCtx = rCanvas.getContext("2d");
+    const GROUND_Y = 175;
+    let runnerActive = false, rScore = 0, rLives = 3, rFrame = 0, rSpeed = 4.2;
+    let rObs = [], rItems = [];
+    const player = { x: 56, y: GROUND_Y - 36, w: 24, h: 36, vy: 0, grounded: true };
+
+    function updateRunnerHud() {
+      document.getElementById("rScoreTxt").textContent = `SCORE: ${rScore} / 100`;
+      document.getElementById("rLivesTxt").textContent = "♥".repeat(Math.max(0, rLives)) + "♡".repeat(Math.max(0, 3 - rLives));
+    }
+    function startRunner() {
+      rScore = 0; rLives = 3; rFrame = 0; rSpeed = 4.2; rObs = []; rItems = [];
+      player.y = GROUND_Y - player.h; player.vy = 0; player.grounded = true;
+      runnerActive = true;
+      updateRunnerHud();
+    }
+    function rJump() {
+      if (runnerActive && player.grounded) { player.vy = -10.8; player.grounded = false; }
+    }
+    document.getElementById("rStartBtn").addEventListener("click", startRunner);
+    rCanvas.addEventListener("pointerdown", rJump);
+    window.addEventListener("keydown", e => {
+      if ((e.code === "Space" || e.code === "ArrowUp") && runnerActive) { e.preventDefault(); rJump(); }
+    });
+    function hit(a, b) {
+      return a.x < b.x + b.w - 3 && a.x + a.w - 3 > b.x && a.y < b.y + b.h - 3 && a.y + a.h - 3 > b.y;
+    }
+    function runnerLoop() {
+      const grad = rCtx.createLinearGradient(0, 0, 0, GROUND_Y);
+      if (rScore < 40) { grad.addColorStop(0, "#4ea8de"); grad.addColorStop(1, "#ade8f4"); }
+      else if (rScore < 75) { grad.addColorStop(0, "#5e3c58"); grad.addColorStop(1, "#f28482"); }
+      else { grad.addColorStop(0, "#0b132b"); grad.addColorStop(1, "#1c2541"); }
+      rCtx.fillStyle = grad; rCtx.fillRect(0, 0, rCanvas.width, GROUND_Y);
+      rCtx.fillStyle = "#3a5a40"; rCtx.fillRect(0, GROUND_Y, rCanvas.width, 10);
+      rCtx.fillStyle = "#582f0e"; rCtx.fillRect(0, GROUND_Y + 10, rCanvas.width, rCanvas.height - GROUND_Y - 10);
+
+      if (runnerActive) {
+        rFrame++;
+        rSpeed = 4.2 + rScore * 0.02;
+        player.vy += 0.58; player.y += player.vy;
+        if (player.y >= GROUND_Y - player.h) { player.y = GROUND_Y - player.h; player.vy = 0; player.grounded = true; }
+        if (rFrame % Math.max(70, 105 - Math.floor(rScore / 2)) === 0) {
+          rObs.push({ x: rCanvas.width + 8, y: GROUND_Y - 26, w: 22, h: 26, icon: ["⏰", "🚧", "📅"][Math.floor(Math.random() * 3)] });
+        }
+        if (rFrame % 65 === 0) {
+          rItems.push({ x: rCanvas.width + 8, y: GROUND_Y - (Math.random() > 0.5 ? 82 : 42), w: 22, h: 22, icon: ["❤️", "☕", "🎂", "🍕"][Math.floor(Math.random() * 4)] });
+        }
+        rCtx.font = "20px sans-serif";
+        for (let i = rObs.length - 1; i >= 0; i--) {
+          const o = rObs[i]; o.x -= rSpeed; rCtx.fillText(o.icon, o.x, o.y + 20);
+          if (hit(player, o)) {
+            rObs.splice(i, 1); rLives--; updateRunnerHud();
+            if (rLives <= 0) { runnerActive = false; document.getElementById("rStartBtn").textContent = "RETRY RUN"; }
+          } else if (o.x + o.w < 0) rObs.splice(i, 1);
+        }
+        for (let i = rItems.length - 1; i >= 0; i--) {
+          const it = rItems[i]; it.x -= rSpeed; rCtx.fillText(it.icon, it.x, it.y + 18);
+          if (hit(player, it)) {
+            rItems.splice(i, 1); rScore += 10; updateRunnerHud();
+            if (rScore >= 100) {
+              runnerActive = false; progress.runner = true; saveProgress();
+              document.getElementById("rStartBtn").textContent = "CLEARED! PLAY AGAIN";
+            }
+          } else if (it.x + it.w < 0) rItems.splice(i, 1);
+        }
+      }
+      const leg = player.grounded ? Math.sin(rFrame * 0.35) * 4 : 3;
+      rCtx.fillStyle = "#1d3557"; rCtx.fillRect(player.x + 5 + leg, player.y + 24, 6, 12); rCtx.fillRect(player.x + 13 - leg, player.y + 24, 6, 12);
+      rCtx.fillStyle = "#ff5d8f"; rCtx.fillRect(player.x + 3, player.y + 12, 18, 14);
+      rCtx.fillStyle = "#ffcdb2"; rCtx.fillRect(player.x + 4, player.y, 16, 13);
+      rCtx.fillStyle = "#2b2d42"; rCtx.fillRect(player.x + 3, player.y - 2, 18, 5);
+      requestAnimationFrame(runnerLoop);
+    }
+    runnerLoop();
+
+    // ==========================
+    // GAME 2: QUIZ
+    // ==========================
+    let qIdx = 0;
+    function initQuiz() { qIdx = 0; renderQ(); }
+    function renderQ() {
+      const box = document.getElementById("quizBox");
+      if (qIdx >= CONFIG.quiz.length) {
+        progress.quiz = true; saveProgress();
+        document.getElementById("qHud").textContent = "QUIZ CLEARED!";
+        box.innerHTML = `<div class="quiz-q">🎉 You nailed it, ${CONFIG.boyfriend}!</div><button type="button" class="ui-btn ok" id="qReplay">PLAY AGAIN</button>`;
+        document.getElementById("qReplay").addEventListener("click", initQuiz);
+        return;
+      }
+      const item = CONFIG.quiz[qIdx];
+      document.getElementById("qHud").textContent = `QUESTION ${qIdx + 1} / ${CONFIG.quiz.length}`;
+      box.innerHTML = `<div class="quiz-q">${item.q}</div><div class="quiz-opts">${item.opts.map((o, i) =>  `<button type="button" class="ui-btn alt" data-opt="${i}">${o}</button>`).join("")}</div><div class="quiz-fb" id="qFb"></div>`;
+      box.querySelectorAll("[data-opt]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const fb = document.getElementById("qFb");
+          if (Number(btn.dataset.opt) === item.a) {
+            fb.style.color = "#06d6a0"; fb.textContent = item.note;
+            setTimeout(() => { qIdx++; renderQ(); }, 750);
+          } else {
+            fb.style.color = "#ff5d8f"; fb.textContent = "Nope! Try another option.";
+          }
+        });
+      });
+    }
+
+    // ==========================
+    // GAME 3: LOVE MATCH
+    // ==========================
+    const memIcons = ["❤️", "🎂", "☕", "🎮", "🍕", "✨"];
+    let mFlipped = [], mMatched = 0, mMoves = 0, mLock = false;
+    function updateMemHud() { document.getElementById("mHud").textContent = `PAIRS: ${mMatched} / 6 | MOVES: ${mMoves}`; }
+    function initMemory() {
+      mFlipped = []; mMatched = 0; mMoves = 0; mLock = false; updateMemHud();
+      const grid = document.getElementById("memGrid"); grid.innerHTML = "";
+      [...memIcons, ...memIcons].sort(() => Math.random() - 0.5).forEach(sym => {
+        const tile = document.createElement("div");
+        tile.className = "tile"; tile.textContent = "?";
+        tile.addEventListener("click", () => {
+          if (mLock || tile.classList.contains("flipped") || tile.classList.contains("matched")) return;
+          tile.classList.add("flipped"); tile.textContent = sym; mFlipped.push({ tile, sym });
+          if (mFlipped.length === 2) {
+            mMoves++; mLock = true;
+            const [a, b] = mFlipped;
+            if (a.sym === b.sym) {
+              a.tile.classList.add("matched"); b.tile.classList.add("matched");
+              mMatched++; mFlipped = []; mLock = false; updateMemHud();
+              if (mMatched === 6) { progress.memory = true; saveProgress(); }
+            } else {
+              setTimeout(() => {
+                a.tile.classList.remove("flipped"); a.tile.textContent = "?";
+                b.tile.classList.remove("flipped"); b.tile.textContent = "?";
+                mFlipped = []; mLock = false; updateMemHud();
+              }, 600);
+            }
+          }
+        });
+        grid.appendChild(tile);
+      });
+    }
+    document.getElementById("mRestartBtn").addEventListener("click", initMemory);
+
+    // ==========================
+    // TERMINAL COMMANDS
+    // ==========================
+    const termOut = document.getElementById("termOut");
+    const termInput = document.getElementById("termInput");
+    const COMMANDS = {
+      help: "Commands: help, status, runner, quiz, match, letter, cake, love, clear",
+      status: () => `Runner: ${progress.runner ? "CLEARED" : "pending"} | Quiz: ${progress.quiz ? "CLEARED" : "pending"} | Match: ${progress.memory ? "CLEARED" : "pending"}`,
+      runner: () => { openWin("winRunner"); return "Launched Runner.exe"; },
+      quiz: () => { openWin("winQuiz"); return "Launched Quiz.exe"; },
+      match: () => { openWin("winMemory"); return "Launched Match.exe"; },
+      letter: () => { openWin("winNote"); return "Opened letter.txt"; },
+      love: "Deploying happiness... [OK] Sree's favorite human is online.",
+      cake: "      . * .  . * .\n    [~~~~~~~~~~~~~]\n    | HAPPY B-DAY |\n    [~~~~~~~~~~~~~]"
+    };
+    document.getElementById("termForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const raw = termInput.value.trim(); if (!raw) return;
+      const cmd = raw.toLowerCase();
+      if (cmd === "clear") termOut.textContent = "";
+      else {
+        const h = COMMANDS[cmd];
+        const reply = typeof h === "function" ? h() : (h || `command not found: ${raw} (try 'help')`);
+        termOut.textContent += `$ ${raw}\n${reply}\n\n`;
+        termOut.scrollTop = termOut.scrollHeight;
+      }
+      termInput.value = "";
+    });
+
+    updateProgressUI();
+  </script>
+</body>
+</html>
